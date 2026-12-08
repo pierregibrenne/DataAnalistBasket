@@ -29,12 +29,15 @@ def suppress_balls(rows):
 
 class RFDetector:
     def __init__(self,size="nano",threshold=.35,device="auto",weights=None,
-                 ball_threshold=.15,ball_tiles=False):
+                 ball_threshold=.15,ball_tiles=False,tile_interval=4):
         from rfdetr import RFDETRNano, RFDETRSmall
         self.device=resolve_device(device)
         self.threshold=threshold
         self.ball_threshold=ball_threshold
         self.ball_tiles=ball_tiles
+        self.tile_interval=max(1,int(tile_interval))
+        self.frame_index=0
+        self.tile_search_frames=0
         options={"device":self.device}
         if weights:
             if not Path(weights).is_file():
@@ -65,7 +68,10 @@ class RFDetector:
         import supervision as sv
         rows=self._rows(rgb)
         balls=[r for r in rows if r[3]=="sports ball"]
-        if self.ball_tiles and not any(r[1]>=self.threshold for r in balls):
+        search=self.ball_tiles and self.frame_index%self.tile_interval==0 and not any(r[1]>=self.threshold for r in balls)
+        self.frame_index+=1
+        if search:
+            self.tile_search_frames+=1
             h,w=rgb.shape[:2]
             for x1,y1,x2,y2 in tile_bounds(w,h):
                 balls.extend(self._rows(rgb[y1:y2,x1:x2],True,(x1,y1)))
