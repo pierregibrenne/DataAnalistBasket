@@ -15,8 +15,16 @@ Use shot_type free_throw, two, three, or null if unknown or not a shot.
 A made shot requires visible evidence of the outcome. A rebound requires a missed shot and recovery.
 Do not infer a player's identity from clothing alone. No duplicate events. If none are clear return {"events":[]}."""
 
+def make_messages(images, times, ids):
+    content = []
+    for i, (image, ts, visible) in enumerate(zip(images, times, ids)):
+        content += [{"type": "text", "text": f"Frame {i}, {ts} ms; visible IDs: {sorted(visible)}"},
+                    {"type": "image", "image": image}]
+    content.append({"type": "text", "text": PROMPT})
+    return [{"role": "user", "content": content}]
+
 class QwenRecognizer:
-    def __init__(self, model_id=DEFAULT_MODEL, device="auto"):
+    def __init__(self, model_id=DEFAULT_MODEL, device="auto", adapter=None):
         import torch
         from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
         if device == "auto":
@@ -25,16 +33,15 @@ class QwenRecognizer:
         self.processor = AutoProcessor.from_pretrained(model_id, min_pixels=56*56, max_pixels=768*768)
         dtype = torch.float32 if device == "cpu" else torch.float16
         self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-            model_id, torch_dtype=dtype, attn_implementation="eager", low_cpu_mem_usage=True).to(device).eval()
+            model_id, torch_dtype=dtype, attn_implementation="eager", low_cpu_mem_usage=True).to(device)
+        if adapter:
+            from peft import PeftModel
+            self.model = PeftModel.from_pretrained(self.model, adapter)
+        self.model.eval()
 
     def predict(self, images, times, ids):
         import torch
-        content = []
-        for i, (image, ts, visible) in enumerate(zip(images, times, ids)):
-            content += [{"type": "text", "text": f"Frame {i}, {ts} ms; visible IDs: {sorted(visible)}"},
-                        {"type": "image", "image": image}]
-        content.append({"type": "text", "text": PROMPT})
-        text = self.processor.apply_chat_template([{"role": "user", "content": content}],
+        text = self.processor.apply_chat_template(make_messages(images, times, ids),
                                                   tokenize=False, add_generation_prompt=True)
         inputs = self.processor(text=[text], images=images, padding=True, return_tensors="pt").to(self.device)
         with torch.inference_mode():
@@ -52,7 +59,7 @@ def read_tracks(path):
     return tracks
 
 def recognize(annotated, detections, output, model_id=DEFAULT_MODEL, device="auto",
-              clip_seconds=6, samples_per_second=3, max_clips=None):
+              clip_seconds=6, samples_per_second=3, max_clips=None, adapter=None):
     """Read the video produced by main.py, which starts at original timestamp zero."""
     import bisect
     import cv2
@@ -76,7 +83,7 @@ def recognize(annotated, detections, output, model_id=DEFAULT_MODEL, device="aut
             raise ValueError("Invalid frame rate")
         step = max(1, round(fps / samples_per_second))
         span = max(1, round(fps * clip_seconds))
-        model = QwenRecognizer(model_id, device)
+        model = QwenRecognizer(model_id, device, adapter)
         frames, times, ids = [], [], []
         frame_no = -1
         with (out / "recognition_raw.jsonl").open("w", encoding="utf-8") as raw:
@@ -119,7 +126,7 @@ def recognize(annotated, detections, output, model_id=DEFAULT_MODEL, device="aut
             if max_clips is None or windows < max_clips:
                 flush()
         flag_duplicates(events)
-        result = {"model": model_id, "status": "unreviewed_proposals", "windows": windows,
+        result = {"model": model_id, "adapter": str(adapter) if adapter else None, "status": "unreviewed_proposals", "windows": windows,
                   "parse_errors": errors, "events": events}
         (out / "events.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         return {"windows": windows, "proposed_events": len(events), "parse_errors": len(errors)}
