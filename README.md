@@ -29,3 +29,10 @@ Après installation des dépendances facultatives de reconnaissance :
     python analyze_match.py --video videos/match.mp4 --output output/first --max-frames 120 --max-clips 1
 
 Les statistiques sont provisoires. Ne pas les utiliser en compétition sans validation. Voir aussi [Évaluation](docs/EVALUATION.md) et [Entraînement](docs/TRAINING.md).
+
+## Révision humaine et apprentissage
+
+- [Interface locale et highlights](docs/REVIEW.md)
+- [Préparation du dataset et fine-tuning LoRA](docs/TRAINING.md)
+
+Les corrections sont exportées localement. Les fenêtres entièrement révisées peuvent servir à préparer un dataset multi-image Qwen-VL. L'entraînement LoRA nécessite actuellement CUDA et n'a pas encore été exécuté.

@@ -18,6 +18,7 @@ def main():
     p.add_argument("--stride", type=int, default=2)
     p.add_argument("--max-frames", type=int)
     p.add_argument("--max-clips", type=int)
+    p.add_argument("--adapter", help="Local PEFT adapter for Qwen")
     p.add_argument("--samples-per-second", type=float, default=3)
     p.add_argument("--calibration")
     a = p.parse_args()
@@ -32,7 +33,7 @@ def main():
     elif torch.backends.mps.is_available():
         torch.mps.empty_cache()
     actions = recognize(out/"annotated.mp4", out/"detections.jsonl", out,
-                        a.action_model, a.device, 6, a.samples_per_second, a.max_clips)
+                        a.action_model, a.device, 6, a.samples_per_second, a.max_clips, a.adapter)
     report = build_report(out/"events.json", out/"detections.jsonl", out/"report",
                           a.calibration, include_proposed=True)
     result = {"status":"experimental_unreviewed", "detection":detection,

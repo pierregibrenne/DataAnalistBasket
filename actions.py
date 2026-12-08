@@ -15,6 +15,7 @@ def main():
     a.add_argument("--clip-seconds", type=float, default=6)
     a.add_argument("--samples-per-second", type=float, default=3)
     a.add_argument("--max-clips", type=int)
+    a.add_argument("--adapter", help="Local PEFT adapter trained for the chosen base model")
     r = sub.add_parser("report")
     r.add_argument("--events", default="output/events.json")
     r.add_argument("--detections", default="output/detections.jsonl")
@@ -24,7 +25,7 @@ def main():
     args = p.parse_args()
     if args.command == "recognize":
         result = recognize(args.video,args.detections,args.output,args.model,args.device,
-                           args.clip_seconds,args.samples_per_second,args.max_clips)
+                           args.clip_seconds,args.samples_per_second,args.max_clips,args.adapter)
     else:
         result = build_report(args.events,args.detections,args.output,args.calibration,args.include_proposed)
     print(json.dumps(result,indent=2))
