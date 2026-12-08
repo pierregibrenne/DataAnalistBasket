@@ -1,4 +1,4 @@
-"""Experimental Qwen2.5-VL LoRA training on reviewed multi-image windows.
+"""Experimental Qwen3-VL LoRA training on reviewed multi-image windows.
 
 CUDA is required for this first training implementation. Validation-only is CPU safe.
 """
@@ -43,17 +43,17 @@ def validate(root):
 def train(args, splits):
     import torch
     from PIL import Image
-    from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration, Trainer, TrainingArguments
+    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration, Trainer, TrainingArguments
     from peft import LoraConfig, get_peft_model
     if not torch.cuda.is_available():
         raise RuntimeError("LoRA training currently requires CUDA; use --validate-only on your Mac")
     if Path(args.output).exists() and any(Path(args.output).iterdir()):
         raise ValueError("Use a new or empty model output directory")
     root=Path(args.dataset).resolve()
-    processor=AutoProcessor.from_pretrained(args.model,min_pixels=56*56,max_pixels=args.max_pixels)
+    processor=AutoProcessor.from_pretrained(args.model,size={"shortest_edge":4096,"longest_edge":args.max_pixels})
     dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-    model=Qwen2_5_VLForConditionalGeneration.from_pretrained(
-        args.model,torch_dtype=dtype,attn_implementation="eager",low_cpu_mem_usage=True)
+    model=Qwen3VLForConditionalGeneration.from_pretrained(
+        args.model,dtype=dtype,attn_implementation="eager",low_cpu_mem_usage=True)
     model.config.use_cache=False
     targets=[name for name,module in model.named_modules()
              if isinstance(module,torch.nn.Linear)
@@ -115,7 +115,7 @@ if __name__=="__main__":
     p.add_argument("--rank",type=int,default=8)
     p.add_argument("--accumulation",type=int,default=8)
     p.add_argument("--lr",type=float,default=1e-4)
-    p.add_argument("--max-pixels",type=int,default=256*28*28)
+    p.add_argument("--max-pixels",type=int,default=256*32*32)
     p.add_argument("--validate-only",action="store_true")
     args=p.parse_args()
     if min(args.epochs,args.rank,args.accumulation,args.lr,args.max_pixels)<=0:

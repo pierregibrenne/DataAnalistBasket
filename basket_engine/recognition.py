@@ -1,12 +1,12 @@
-"""Local Qwen2.5-VL inference on timestamped groups of annotated frames."""
+"""Local Qwen3-VL inference on timestamped groups of annotated frames."""
 import json
 from pathlib import Path
 from .events import parse_proposals, flag_duplicates
 
-DEFAULT_MODEL = "Qwen/Qwen2.5-VL-3B-Instruct"
+DEFAULT_MODEL = "Qwen/Qwen3-VL-2B-Instruct"
 PROMPT = """You are reviewing a basketball video. Images are ordered in time, not independent photos.
 Identify only clearly visible basketball events that actually occur in this clip.
-The green ID labels are temporary tracking IDs, not jersey numbers.
+The ID labels are temporary tracking IDs, not jersey numbers.
 Use only a visible ID on the actor at the chosen frame, or null if uncertain.
 Return only JSON: {"events":[{"frame":0,"player_id":null,"action":"made_shot","shot_type":null}]}
 frame is the zero-based image index where the action occurs (shot release for shots).
@@ -26,26 +26,28 @@ def make_messages(images, times, ids):
 class QwenRecognizer:
     def __init__(self, model_id=DEFAULT_MODEL, device="auto", adapter=None):
         import torch
-        from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
-        if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+        from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+        from .runtime import resolve_device
+        device = resolve_device(device)
         self.device = device
-        self.processor = AutoProcessor.from_pretrained(model_id, min_pixels=56*56, max_pixels=768*768)
+        self.processor = AutoProcessor.from_pretrained(model_id, size={"shortest_edge":4096,"longest_edge":256*32*32})
         dtype = torch.float32 if device == "cpu" else torch.float16
-        self.model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-            model_id, torch_dtype=dtype, attn_implementation="eager", low_cpu_mem_usage=True).to(device)
+        self.model = Qwen3VLForConditionalGeneration.from_pretrained(
+            model_id, dtype=dtype, attn_implementation="eager", low_cpu_mem_usage=True).to(device)
         if adapter:
-            from peft import PeftModel
+            from peft import PeftConfig, PeftModel
+            if PeftConfig.from_pretrained(adapter).base_model_name_or_path != model_id:
+                raise ValueError("Adapter was trained against a different base model")
             self.model = PeftModel.from_pretrained(self.model, adapter)
         self.model.eval()
 
-    def predict(self, images, times, ids):
+    def predict(self, images, times, ids, max_new_tokens=512):
         import torch
         text = self.processor.apply_chat_template(make_messages(images, times, ids),
                                                   tokenize=False, add_generation_prompt=True)
         inputs = self.processor(text=[text], images=images, padding=True, return_tensors="pt").to(self.device)
         with torch.inference_mode():
-            output = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
+            output = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
         return self.processor.batch_decode(output[:, inputs.input_ids.shape[1]:],
                                            skip_special_tokens=True)[0]
 

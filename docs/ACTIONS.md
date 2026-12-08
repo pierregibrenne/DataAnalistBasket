@@ -1,12 +1,12 @@
 # Reconnaissance d'actions et cartes de tirs (expérimental)
 
 1. Exécuter d'abord main.py sur une vidéo de match autorisée. Garder la vidéo annotée et les détections du même traitement.
-2. Vérifier RAM et disque : Qwen2.5-VL 3B est beaucoup plus volumineux que RF-DETR. Installer les dépendances facultatives seulement si les ressources le permettent.
+2. Vérifier RAM et disque : Qwen3-VL 2B est beaucoup plus volumineux que RF-DETR. Installer les dépendances facultatives seulement si les ressources le permettent.
 
     python -m pip install -r requirements-actions.txt
     python actions.py recognize --max-clips 1 --samples-per-second 2
 
-Le modèle de base officiel Qwen est choisi comme point de départ. Le modèle basket EBQwen reste une alternative à vérifier. Les poids sont téléchargés au premier lancement. L'option --model permet un modèle Qwen2.5-VL compatible. Les images sont échantillonnées dans de courtes fenêtres sans recouvrement, avec les IDs visibles; des actions aux frontières peuvent être manquées. Les IDs sont temporaires, pas des identités fiables. Les résultats sont des propositions, non des faits vérifiés. Pas de score de confiance inventé. Les réponses brutes et erreurs de format sont enregistrées.
+Le modèle de base officiel Qwen est choisi comme point de départ. Le modèle Qwen2.5-VL-3B et ses dérivés ne sont plus la cible commerciale. Les poids sont téléchargés au premier lancement. L'option --model permet un modèle Qwen3-VL compatible. Les images sont échantillonnées dans de courtes fenêtres sans recouvrement, avec les IDs visibles; des actions aux frontières peuvent être manquées. Les IDs sont temporaires, pas des identités fiables. Les résultats sont des propositions, non des faits vérifiés. Pas de score de confiance inventé. Les réponses brutes et erreurs de format sont enregistrées.
 
     python actions.py report --include-proposed
 

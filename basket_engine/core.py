@@ -10,6 +10,8 @@ class Detection:
     bbox: tuple[float, float, float, float]
     confidence: float
     track_id: Optional[int] = None
+    team_id: Optional[int] = None
+    raw_track_id: Optional[int] = None
 
     def to_dict(self):
         return asdict(self)

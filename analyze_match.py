@@ -21,11 +21,13 @@ def main():
     p.add_argument("--adapter", help="Local PEFT adapter for Qwen")
     p.add_argument("--samples-per-second", type=float, default=3)
     p.add_argument("--calibration")
+    p.add_argument("--ball-threshold",type=float,default=.15)
+    p.add_argument("--ball-tiles",action="store_true")
     a = p.parse_args()
     out = Path(a.output)
     if out.exists() and any(out.iterdir()):
         p.error("Choose a new or empty output directory to avoid mixing runs")
-    detection = analyze(a.video, out, a.detector, .35, a.device, a.stride, a.max_frames, a.weights)
+    detection = analyze(a.video, out, a.detector, .35, a.device, a.stride, a.max_frames, a.weights,a.ball_threshold,a.ball_tiles)
     gc.collect()
     import torch
     if torch.cuda.is_available():

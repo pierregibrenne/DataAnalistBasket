@@ -4,7 +4,9 @@ Ne pas entraîner avant d'avoir établi les performances de la version génériq
 
     python training/train_detector.py --dataset datasets/basket --output models/basket-nano --validate-only
 
-Une fois les annotations vérifiées et le matériel adapté :
+Une fois les annotations vérifiées et le matériel adapté (installer d'abord l'extra d'entraînement) :
+
+    python -m pip install 'rfdetr[train]>=1.8,<1.9'
 
     python training/train_detector.py --dataset datasets/basket --output models/basket-nano --epochs 10
 
@@ -49,6 +51,6 @@ Pour utiliser l'adaptateur (avec PEFT installé) :
 
     python actions.py recognize --video output/first/annotated.mp4 --detections output/first/detections.jsonl --output output/adapter-test --adapter models/actions-v1/adapter
 
-Le modèle de base doit correspondre à celui utilisé pendant l'entraînement. Comparer les résultats au modèle original sur un match jamais vu. Références : https://huggingface.co/docs/transformers/en/model_doc/qwen2_5_vl et https://huggingface.co/docs/trl/main/training_vlm_sft.
+Les anciens adaptateurs Qwen2.5-VL ne sont pas compatibles. Le modèle de base doit correspondre à celui utilisé pendant l'entraînement. Comparer les résultats au modèle original sur un match jamais vu. Références : https://huggingface.co/docs/transformers/en/model_doc/qwen3_vl et https://huggingface.co/docs/trl/main/training_vlm_sft.
 
 Ne pas publier le manifeste, les images ou les vidéos. Contrôler les droits de chaque jeu de données et les licences du modèle avant exploitation commerciale.
