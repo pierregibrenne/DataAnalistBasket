@@ -4,12 +4,15 @@ import time
 from pathlib import Path
 from .core import Detection
 
-def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1, max_frames=None):
+def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1, max_frames=None, weights=None):
     import cv2
+    import numpy as np
     import supervision as sv
     from .detection import RFDetector
-    if stride < 1:
-        raise ValueError("stride must be >= 1")
+    if stride < 1 or (max_frames is not None and max_frames < 1):
+        raise ValueError("stride and max_frames must be positive")
+    if not 0 <= threshold <= 1:
+        raise ValueError("threshold must be between 0 and 1")
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         cap.release()
@@ -22,7 +25,8 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
         width, height = int(cap.get(3)), int(cap.get(4))
         out = Path(output)
         out.mkdir(parents=True, exist_ok=True)
-        detector = RFDetector(size, threshold, device)
+        (out / "summary.json").unlink(missing_ok=True)
+        detector = RFDetector(size, threshold, device, weights)
         tracker = sv.ByteTrack(frame_rate=max(1, round(fps / stride)))
         writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
                                  fps / stride, (width, height))
@@ -42,14 +46,14 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
                     continue
                 detections, labels = detector.predict(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 ts = round(frame_no * 1000 / fps)
-                people = detections[[label == "person" for label in labels]]
+                people = detections[np.asarray([label == "person" for label in labels], dtype=bool)]
                 tracked = tracker.update_with_detections(people)
                 for box, score, label in zip(detections.xyxy, detections.confidence, labels):
                     d = Detection(frame_no, ts, label, tuple(map(float, box)), float(score))
                     log.write(json.dumps(d.to_dict()) + "\n")
                     count += 1
-                    if label == "sports ball":
-                        draw(cv2, frame, box, f"ball {score:.2f}", (0, 180, 255))
+                    if label in ("sports ball", "hoop", "referee"):
+                        draw(cv2, frame, box, f"{label} {score:.2f}", (0, 180, 255))
                 for box, score, track in zip(tracked.xyxy, tracked.confidence, tracked.tracker_id):
                     d = Detection(frame_no, ts, "person_track", tuple(map(float, box)), float(score), int(track))
                     log.write(json.dumps(d.to_dict()) + "\n")
@@ -60,7 +64,8 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
             raise ValueError("No frames processed")
         summary = {"frames_processed": processed, "raw_detections": count,
                    "elapsed_seconds": round(time.perf_counter() - start, 2),
-                   "device": detector.device, "model": size,
+                   "device": detector.device, "model": size, "custom_weights": bool(weights),
+                   "source_fps": fps, "stride": stride,
                    "tracking": "temporary person IDs; not verified player identities",
                    "events_status": "not analyzed", "statistics_status": "not analyzed"}
         (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

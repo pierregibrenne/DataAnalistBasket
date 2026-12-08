@@ -13,3 +13,9 @@ output/
 videos/
 datasets/
 models/
+
+calibration.json
+.huggingface/
+
+ground_truth.json
+*.ckpt

@@ -14,3 +14,18 @@ Moteur Python local d'analyse vidéo de basketball amateur. Objectif : statistiq
 Critère du premier MVP : sur de vraies vidéos, identifier les joueurs et leurs tirs, mesurer les événements manqués et les fausses détections. Ne pas confondre prototype et produit validé.
 
 Les vidéos et poids de modèles ne doivent pas être publiés dans Git. Le dépôt est actuellement public : ne pas y déposer de données personnelles ou de secrets.
+
+## Utilisation du prototype
+
+- [Détection et suivi vidéo](QUICKSTART.md)
+- [Reconnaissance d'actions, statistiques et cartes](docs/ACTIONS.md)
+
+Les événements Qwen-VL sont des propositions non vérifiées. Les rapports provisoires et validés sont distincts. Aucune performance sur match réel n'est revendiquée.
+
+## Analyse de bout en bout
+
+Après installation des dépendances facultatives de reconnaissance :
+
+    python analyze_match.py --video videos/match.mp4 --output output/first --max-frames 120 --max-clips 1
+
+Les statistiques sont provisoires. Ne pas les utiliser en compétition sans validation. Voir aussi [Évaluation](docs/EVALUATION.md) et [Entraînement](docs/TRAINING.md).

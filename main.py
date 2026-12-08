@@ -11,9 +11,10 @@ def main():
     parser.add_argument("--threshold", type=float, default=.35)
     parser.add_argument("--stride", type=int, default=1)
     parser.add_argument("--max-frames", type=int)
+    parser.add_argument("--weights", help="Trusted local fine-tuned RF-DETR checkpoint; match --model size")
     args = parser.parse_args()
     print(json.dumps(analyze(args.video, args.output, args.model, args.threshold,
-        args.device, args.stride, args.max_frames), indent=2))
+        args.device, args.stride, args.max_frames, args.weights), indent=2))
 
 if __name__ == "__main__":
     main()
