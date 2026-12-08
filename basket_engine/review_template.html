@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basket — Révision des actions</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui,sans-serif;background:#101820;color:#eef3f8;max-width:1150px;margin:0 auto;padding:24px}h1{font-size:26px;margin:0}p{line-height:1.55;color:#b8c5d3}section{background:#1b2733;border:1px solid #344252;border-radius:12px;padding:16px;margin:16px 0}video{width:100%;max-height:58vh;background:black}button,input,select{font:inherit;color:inherit;background:#253747;border:1px solid #637588;border-radius:6px;padding:8px}button{cursor:pointer}button.primary{background:#09765c;border-color:#24bd98}button:focus,input:focus,select:focus{outline:2px solid #71c7fb}button:hover{filter:brightness(1.15)}.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:830px}th,td{text-align:left;padding:8px;border-bottom:1px solid #344252}td input{width:100px}td select{max-width:180px}.muted{color:#b8c5d3}.warn{color:#ffc476}label{display:block;margin:6px 0}input[type=checkbox]{margin-right:8px}
+</style>
+</head>
+<body>
+<h1>Révision des événements basketball</h1>
+<p>Les propositions IA ne sont pas des statistiques vérifiées. Regarde les actions, corrige les erreurs, rejette les doublons et ajoute les actions manquées. Les données restent sur ton ordinateur.</p>
+<section><video id="video" controls preload="metadata" src="__VIDEO_URL__"></video>
+<p id="video-error" class="warn" hidden>Lecture impossible. Si la vidéo MP4 annotée n'est pas compatible avec ton navigateur, convertis-la en H.264 (voir la documentation).</p>
+<div class="toolbar"><button id="back">− 3 s</button><button id="forward">+ 3 s</button><button id="add">Ajouter un événement au temps actuel</button></div></section>
+<section>
+<h2>Événements</h2>
+<p id="summary"></p>
+<div class="toolbar"><label>Filtre <select id="filter"><option value="all">Tous</option><option value="pending">À vérifier</option><option value="confirmed">Confirmés</option><option value="rejected">Rejetés</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Temps (s)</th><th>Joueur (ID)</th><th>Action</th><th>Type de tir</th><th>Statut</th><th>Vidéo</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">L'ID est celui du tracking affiché dans la vidéo, pas le numéro du maillot. Laisser vide si le joueur n'est pas identifiable. Le type du tir peut rester inconnu.</p>
+</section>
+<section><h2>Couverture de la révision</h2><p>Pour entraîner l'IA, cocher une fenêtre uniquement après avoir regardé toute sa séquence, ajouté les événements manqués et traité toutes les propositions. Une fenêtre vide peut être validée si elle ne contient réellement aucune action. Modifier un événement réinitialise ces confirmations.</p><div id="windows"></div></section>
+<div class="toolbar"><button id="export" class="primary">Exporter events.reviewed.json</button><span id="notice" role="status"></span></div>
+<script id="data" type="application/json">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("data").textContent);
+const video=document.getElementById("video");
+const actions=["made_shot","missed_shot","offensive_rebound","defensive_rebound","assist","steal","block","turnover"];
+const actionLabels=["Panier marqué","Tir manqué","Rebond offensif","Rebond défensif","Passe décisive","Interception","Contre","Perte de balle"];
+const statuses=["pending","confirmed","rejected"],statusLabels=["À vérifier","Confirmé","Rejeté"];
+const shotTypes=["","free_throw","two","three"],shotLabels=["Inconnu / sans objet","Lancer franc","2 points","3 points"];
+const shotAction=e=>e.action==="made_shot"||e.action==="missed_shot";
+function seek(ms){if(Number.isFinite(video.duration))video.currentTime=Math.max(0,Math.min(video.duration,ms/1000));}
+video.addEventListener("error",()=>{document.getElementById("video-error").hidden=false;});
+document.getElementById("back").onclick=()=>seek((video.currentTime-3)*1000);
+document.getElementById("forward").onclick=()=>seek((video.currentTime+3)*1000);
+function changed(){data.reviewed_windows=[];document.getElementById("notice").textContent="Modifications non exportées.";}
+function updateEvent(e){
+  e.confirmed=e.review_status==="confirmed";
+  if(!shotAction(e))e.shot_type=null;
+  e.points=e.action==="made_shot"?({"free_throw":1,"two":2,"three":3}[e.shot_type]||null):null;
+}
+function makeSelect(values,labels,current,change){
+  const s=document.createElement("select");
+  values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=labels[i];s.append(o);});
+  s.value=current;s.onchange=()=>change(s.value);return s;
+}
+function field(type,value,min,step,change){
+  const el=document.createElement("input");el.type=type;el.value=value;el.min=min;el.step=step;
+  el.onchange=()=>{if(!el.checkValidity()){render();return;}change(el.value);};return el;
+}
+function render(){
+  const rows=document.getElementById("rows"),filter=document.getElementById("filter").value;rows.replaceChildren();
+  data.events.sort((a,b)=>a.timestamp_ms-b.timestamp_ms);
+  for(const e of data.events){
+    if(filter!=="all"&&filter!==e.review_status)continue;
+    const tr=document.createElement("tr");
+    const add=el=>{const td=document.createElement("td");td.append(el);tr.append(td);};
+    add(field("number",(e.timestamp_ms/1000).toFixed(3),0,.001,v=>{if(v===""){render();return;}changed();e.timestamp_ms=Math.round(Number(v)*1000);render();}));
+    add(field("number",e.player_id??"",1,1,v=>{changed();e.player_id=v===""?null:Number(v);render();}));
+    add(makeSelect(actions,actionLabels,e.action,v=>{changed();e.action=v;updateEvent(e);render();}));
+    const kind=makeSelect(shotTypes,shotLabels,e.shot_type||"",v=>{changed();e.shot_type=v||null;updateEvent(e);render();});kind.disabled=!shotAction(e);add(kind);
+    add(makeSelect(statuses,statusLabels,e.review_status,v=>{changed();e.review_status=v;updateEvent(e);render();}));
+    const button=document.createElement("button");button.textContent="Voir";button.onclick=()=>seek(e.timestamp_ms-2500);add(button);
+    if(e.possible_duplicate_of){const small=document.createElement("div");small.className="warn";small.textContent="Doublon possible";tr.lastChild.append(small);}
+    rows.append(tr);
+  }
+  document.getElementById("summary").textContent=statuses.map((s,i)=>statusLabels[i]+" : "+data.events.filter(e=>e.review_status===s).length).join(" · ");
+  renderWindows();
+}
+function renderWindows(){
+  const root=document.getElementById("windows");root.replaceChildren();
+  if(!data.review_windows.length){root.textContent="Aucune fenêtre de reconnaissance disponible.";return;}
+  for(const w of data.review_windows){
+    const row=document.createElement("div");row.className="toolbar";
+    const label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";
+    c.checked=data.reviewed_windows.includes(w.window);
+    c.disabled=data.events.some(e=>e.timestamp_ms>=w.start_ms&&e.timestamp_ms<=w.end_ms&&e.review_status==="pending");
+    c.onchange=()=>{data.reviewed_windows=data.reviewed_windows.filter(n=>n!==w.window);if(c.checked)data.reviewed_windows.push(w.window);document.getElementById("notice").textContent="Modifications non exportées.";};
+    label.append(c,document.createTextNode("Fenêtre "+w.window+" — "+(w.start_ms/1000).toFixed(2)+" à "+(w.end_ms/1000).toFixed(2)+" s"+(c.disabled?" (propositions à traiter)":"")));
+    const b=document.createElement("button");b.textContent="Voir";b.onclick=()=>seek(w.start_ms);
+    row.append(label,b);root.append(row);
+  }
+}
+document.getElementById("filter").onchange=render;
+document.getElementById("add").onclick=()=>{
+  changed();
+  let i=1;while(data.events.some(e=>e.event_id==="manual-"+i))i++;
+  data.events.push({event_id:"manual-"+i,timestamp_ms:Math.round(video.currentTime*1000),player_id:null,action:"made_shot",shot_type:null,points:null,confirmed:false,review_status:"pending",source:"human_added"});
+  document.getElementById("filter").value="all";render();
+};
+document.getElementById("export").onclick=()=>{
+  data.events.forEach(updateEvent);
+  const a=document.createElement("a");
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.href=url;a.download="events.reviewed.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  document.getElementById("notice").textContent="Export demandé. Enregistre le JSON dans le dossier du match.";
+};
+render();
+</script>
+</body></html>

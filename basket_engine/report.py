@@ -13,6 +13,8 @@ def build_report(events_path, detections_path, output, calibration=None, include
     valid = []
     seen = set()
     for e in events:
+        if e.get("review_status") == "rejected":
+            continue
         if not isinstance(e.get("action"), str) or e["action"] not in ACTIONS or type(e.get("player_id")) is not int:
             continue
         if e.get("confirmed") is not True and (not include_proposed or e.get("possible_duplicate_of")):
