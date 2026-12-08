@@ -13,6 +13,7 @@ def main():
     p.add_argument("--output", required=True, help="New or empty output directory")
     p.add_argument("--device", choices=["auto","cpu","mps","cuda"], default="auto")
     p.add_argument("--detector", choices=["nano","small"], default="nano")
+    p.add_argument("--weights", help="Trusted local RF-DETR checkpoint")
     p.add_argument("--action-model", default=DEFAULT_MODEL)
     p.add_argument("--stride", type=int, default=2)
     p.add_argument("--max-frames", type=int)
@@ -23,7 +24,7 @@ def main():
     out = Path(a.output)
     if out.exists() and any(out.iterdir()):
         p.error("Choose a new or empty output directory to avoid mixing runs")
-    detection = analyze(a.video, out, a.detector, .35, a.device, a.stride, a.max_frames)
+    detection = analyze(a.video, out, a.detector, .35, a.device, a.stride, a.max_frames, a.weights)
     gc.collect()
     import torch
     if torch.cuda.is_available():

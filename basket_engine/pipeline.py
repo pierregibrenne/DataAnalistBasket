@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from .core import Detection
 
-def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1, max_frames=None):
+def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1, max_frames=None, weights=None):
     import cv2
     import numpy as np
     import supervision as sv
@@ -26,7 +26,7 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
         out = Path(output)
         out.mkdir(parents=True, exist_ok=True)
         (out / "summary.json").unlink(missing_ok=True)
-        detector = RFDetector(size, threshold, device)
+        detector = RFDetector(size, threshold, device, weights)
         tracker = sv.ByteTrack(frame_rate=max(1, round(fps / stride)))
         writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
                                  fps / stride, (width, height))
@@ -52,8 +52,8 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
                     d = Detection(frame_no, ts, label, tuple(map(float, box)), float(score))
                     log.write(json.dumps(d.to_dict()) + "\n")
                     count += 1
-                    if label == "sports ball":
-                        draw(cv2, frame, box, f"ball {score:.2f}", (0, 180, 255))
+                    if label in ("sports ball", "hoop", "referee"):
+                        draw(cv2, frame, box, f"{label} {score:.2f}", (0, 180, 255))
                 for box, score, track in zip(tracked.xyxy, tracked.confidence, tracked.tracker_id):
                     d = Detection(frame_no, ts, "person_track", tuple(map(float, box)), float(score), int(track))
                     log.write(json.dumps(d.to_dict()) + "\n")
@@ -64,7 +64,8 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
             raise ValueError("No frames processed")
         summary = {"frames_processed": processed, "raw_detections": count,
                    "elapsed_seconds": round(time.perf_counter() - start, 2),
-                   "device": detector.device, "model": size,
+                   "device": detector.device, "model": size, "custom_weights": bool(weights),
+                   "source_fps": fps, "stride": stride,
                    "tracking": "temporary person IDs; not verified player identities",
                    "events_status": "not analyzed", "statistics_status": "not analyzed"}
         (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

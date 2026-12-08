@@ -14,5 +14,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install pytest numpy opencv-python-headless
-      - run: python -m compileall -q basket_engine main.py actions.py
+      - run: python -m compileall -q basket_engine training main.py actions.py analyze_match.py evaluate.py
       - run: python -m pytest -q
