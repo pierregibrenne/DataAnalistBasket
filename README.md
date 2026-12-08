@@ -1,0 +1,16 @@
+# DataAnalistBasket
+
+Moteur Python local d'analyse vidéo de basketball amateur. Objectif : statistiques individuelles, cartes de tirs et API commerciale. Pas de résultats simulés en production.
+
+## Feuille de route
+
+1. Détection RF-DETR réelle, lecture vidéo, export des détections et vidéo annotée.
+2. Suivi ByteTrack : identifiants temporaires, gestion des occultations, équipes et réidentification.
+3. Reconnaissance d'actions Qwen-VL sur clips, attribution à un joueur, validation et déduplication.
+4. Statistiques déterministes, calibration du terrain, cartes de tirs, heatmaps et highlights.
+5. Dataset autorisé, annotation, fine-tuning, évaluation sur matchs distincts.
+6. API asynchrone, stockage, application mobile, RGPD et contrôle des licences.
+
+Critère du premier MVP : sur de vraies vidéos, identifier les joueurs et leurs tirs, mesurer les événements manqués et les fausses détections. Ne pas confondre prototype et produit validé.
+
+Les vidéos et poids de modèles ne doivent pas être publiés dans Git. Le dépôt est actuellement public : ne pas y déposer de données personnelles ou de secrets.
