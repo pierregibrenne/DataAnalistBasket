@@ -36,3 +36,7 @@ Les statistiques sont provisoires. Ne pas les utiliser en compétition sans vali
 - [Préparation du dataset et fine-tuning LoRA](docs/TRAINING.md)
 
 Les corrections sont exportées localement. Les fenêtres entièrement révisées peuvent servir à préparer un dataset multi-image Qwen-VL. L'entraînement LoRA nécessite actuellement CUDA et n'a pas encore été exécuté.
+
+## Modèles commerciaux et suivi expérimental
+
+Qwen3-VL-2B remplace Qwen2.5-VL-3B. Voir [licences](docs/LICENSES.md) et [tracking amélioré](docs/TRACKING.md). Les identités et équipes restent des estimations. Les tests de précision sur match réel sont indispensables.

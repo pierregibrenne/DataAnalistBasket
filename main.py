@@ -12,9 +12,11 @@ def main():
     parser.add_argument("--stride", type=int, default=1)
     parser.add_argument("--max-frames", type=int)
     parser.add_argument("--weights", help="Trusted local fine-tuned RF-DETR checkpoint; match --model size")
+    parser.add_argument("--ball-threshold",type=float,default=.15)
+    parser.add_argument("--ball-tiles",action="store_true",help="Search overlapping crops when full-frame ball confidence is low")
     args = parser.parse_args()
     print(json.dumps(analyze(args.video, args.output, args.model, args.threshold,
-        args.device, args.stride, args.max_frames, args.weights), indent=2))
+        args.device, args.stride, args.max_frames, args.weights,args.ball_threshold,args.ball_tiles), indent=2))
 
 if __name__ == "__main__":
     main()
