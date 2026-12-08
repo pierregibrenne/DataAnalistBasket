@@ -13,9 +13,9 @@ def build_report(events_path, detections_path, output, calibration=None, include
     valid = []
     seen = set()
     for e in events:
-        if e.get("action") not in ACTIONS or e.get("player_id") is None:
+        if not isinstance(e.get("action"), str) or e["action"] not in ACTIONS or type(e.get("player_id")) is not int:
             continue
-        if not e.get("confirmed") and (not include_proposed or e.get("possible_duplicate_of")):
+        if e.get("confirmed") is not True and (not include_proposed or e.get("possible_duplicate_of")):
             continue
         if e["event_id"] in seen:
             continue
@@ -27,6 +27,8 @@ def build_report(events_path, detections_path, output, calibration=None, include
     if court:
         for p in project_tracks(detections_path, court):
             positions[p["player_id"]].append(p)
+        for sequence in positions.values():
+            sequence.sort(key=lambda p: p["timestamp_ms"])
     shots = defaultdict(list)
     for e in valid:
         if e["action"] not in ("made_shot", "missed_shot"):

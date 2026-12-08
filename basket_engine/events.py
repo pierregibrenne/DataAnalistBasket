@@ -20,7 +20,7 @@ def parse_proposals(text, times, visible_ids, window_id):
         if not isinstance(item, dict):
             continue
         action, frame = item.get("action"), item.get("frame")
-        if action not in ACTIONS or type(frame) is not int or not 0 <= frame < len(times):
+        if not isinstance(action, str) or action not in ACTIONS or type(frame) is not int or not 0 <= frame < len(times):
             continue
         track = item.get("player_id")
         if type(track) is not int or track not in visible_ids[frame]:

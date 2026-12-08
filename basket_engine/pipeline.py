@@ -6,10 +6,13 @@ from .core import Detection
 
 def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1, max_frames=None):
     import cv2
+    import numpy as np
     import supervision as sv
     from .detection import RFDetector
-    if stride < 1:
-        raise ValueError("stride must be >= 1")
+    if stride < 1 or (max_frames is not None and max_frames < 1):
+        raise ValueError("stride and max_frames must be positive")
+    if not 0 <= threshold <= 1:
+        raise ValueError("threshold must be between 0 and 1")
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         cap.release()
@@ -22,6 +25,7 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
         width, height = int(cap.get(3)), int(cap.get(4))
         out = Path(output)
         out.mkdir(parents=True, exist_ok=True)
+        (out / "summary.json").unlink(missing_ok=True)
         detector = RFDetector(size, threshold, device)
         tracker = sv.ByteTrack(frame_rate=max(1, round(fps / stride)))
         writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
@@ -42,7 +46,7 @@ def analyze(video, output, size="nano", threshold=0.35, device="auto", stride=1,
                     continue
                 detections, labels = detector.predict(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 ts = round(frame_no * 1000 / fps)
-                people = detections[[label == "person" for label in labels]]
+                people = detections[np.asarray([label == "person" for label in labels], dtype=bool)]
                 tracked = tracker.update_with_detections(people)
                 for box, score, label in zip(detections.xyxy, detections.confidence, labels):
                     d = Detection(frame_no, ts, label, tuple(map(float, box)), float(score))

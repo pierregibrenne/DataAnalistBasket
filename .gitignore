@@ -13,3 +13,6 @@ output/
 videos/
 datasets/
 models/
+
+calibration.json
+.huggingface/

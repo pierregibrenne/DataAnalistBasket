@@ -57,7 +57,7 @@ def recognize(annotated, detections, output, model_id=DEFAULT_MODEL, device="aut
     import bisect
     import cv2
     from PIL import Image
-    if clip_seconds <= 0 or samples_per_second <= 0:
+    if clip_seconds <= 0 or samples_per_second <= 0 or (max_clips is not None and max_clips <= 0):
         raise ValueError("Clip length and sampling frequency must be positive")
     tracks = read_tracks(detections)
     keys = sorted(tracks)
@@ -67,6 +67,7 @@ def recognize(annotated, detections, output, model_id=DEFAULT_MODEL, device="aut
         raise ValueError("Cannot open annotated video")
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
+    (out / "events.json").unlink(missing_ok=True)
     events, errors = [], []
     windows = 0
     try:
@@ -109,7 +110,7 @@ def recognize(annotated, detections, output, model_id=DEFAULT_MODEL, device="aut
                 j = bisect.bisect_left(keys, ts)
                 candidates = keys[max(0, j-1):j+1]
                 nearest = min(candidates, key=lambda k: abs(k-ts)) if candidates else None
-                visible = tracks[nearest] if nearest is not None and abs(nearest-ts) <= 5 else set()
+                visible = tracks[nearest] if nearest is not None and abs(nearest-ts) <= max(5, 500 / fps) else set()
                 image = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 image.thumbnail((768, 768))
                 frames.append(image)
