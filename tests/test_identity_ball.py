@@ -16,7 +16,7 @@ def test_ambiguous_gap_not_relinked():
     assert new[0][0] not in {x[0] for x in old}
 def test_two_teams_and_unknown():
     t=Identities()
-    for i in range(4):
+    for i in range(7):
         result=t.update([obs(1,0,[40,125,125]),obs(2,60,[42,125,125]),
                          obs(3,120,[200,125,125]),obs(4,180,[202,125,125])],i)
     assert [team for _,team in result]==[1,1,2,2]

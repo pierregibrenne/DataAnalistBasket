@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><title>Délimiter le terrain — DataAnalistBasket</title>
+<style>body{font:16px system-ui;max-width:1000px;margin:30px auto;padding:0 20px;background:#f5f5f5;color:#18212b}canvas,video{max-width:100%;display:block}canvas{cursor:crosshair;border:1px solid #999}button,input{margin:8px 8px 8px 0;padding:8px}#status{white-space:pre-wrap}video{width:100%;max-height:240px}</style>
+<h1>Zone de jeu</h1><p>Ouvre une vidéo locale (elle n'est envoyée nulle part). Mets-la en pause, clique sur les sommets du contour du terrain visible dans le même ordre à chaque image clé. Ne suis pas les joueurs. Ajoute des images clés lorsque la caméra bouge. Les sommets sont interpolés entre les images clés : vérifie les limites, notamment lors des changements de plan. Un seul polygone convient à une caméra fixe.</p>
+<input id="file" type="file" accept="video/*"><video id="video" controls playsinline></video>
+<canvas id="canvas" width="640" height="360"></canvas>
+<button id="undo">Annuler le dernier point</button><button id="clear">Effacer les points</button>
+<button id="save">Ajouter / remplacer image clé</button><button id="download">Exporter court-region.json</button>
+<p id="status"></p>
+<script>
+const $=id=>document.getElementById(id),video=$("video"),canvas=$("canvas"),ctx=canvas.getContext("2d");
+let points=[],keys=[],url=null;
+function status(msg=""){ $("status").textContent=msg+"\nPoints : "+points.length+" | Images clés : "+keys.map(k=>(k.timestamp_ms/1000).toFixed(2)+" s").join(", "); }
+function draw(){if(video.readyState<2)return;ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.strokeStyle="#00ff99";ctx.fillStyle="#00ff99";ctx.lineWidth=2;ctx.beginPath();points.forEach(([x,y],i)=>{if(i===0)ctx.moveTo(x*canvas.width,y*canvas.height);else ctx.lineTo(x*canvas.width,y*canvas.height)});if(points.length>2)ctx.closePath();ctx.stroke();points.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x*canvas.width,y*canvas.height,4,0,2*Math.PI);ctx.fill()});}
+$("file").onchange=()=>{if(! $("file").files[0])return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL($("file").files[0]);video.src=url;points=[];keys=[];status()};
+video.onloadeddata=()=>{canvas.width=video.videoWidth;canvas.height=video.videoHeight;draw()};
+video.onseeked=draw;video.onpause=draw;video.ontimeupdate=draw;
+canvas.onclick=e=>{if(!video.paused||video.readyState<2)return status("Mets la vidéo en pause.");const r=canvas.getBoundingClientRect();points.push([Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]);draw();status()};
+$("undo").onclick=()=>{points.pop();draw();status()};
+$("clear").onclick=()=>{points=[];draw();status()};
+$("save").onclick=()=>{if(!video.paused||points.length<3)return status("Vidéo en pause et au moins 3 points requis.");if(keys.length&&keys[0].points.length!==points.length)return status("Même nombre de sommets à chaque image clé.");const t=Math.round(video.currentTime*1000);keys=keys.filter(k=>k.timestamp_ms!==t);keys.push({timestamp_ms:t,points:points.map(p=>p.slice())});keys.sort((a,b)=>a.timestamp_ms-b.timestamp_ms);status("Image clé enregistrée. Efface ou ajuste les points pour la suivante.")};
+$("download").onclick=()=>{if(!keys.length)return status("Ajoute une image clé.");const a=document.createElement("a");const u=URL.createObjectURL(new Blob([JSON.stringify({keyframes:keys},null,2)],{type:"application/json"}));a.href=u;a.download="court-region.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+</script></html>

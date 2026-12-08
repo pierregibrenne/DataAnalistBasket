@@ -24,6 +24,7 @@ class State:
     color:object
     time:float
     observations:int=1
+    velocity:object=None
 
 class Identities:
     def __init__(self,max_gap=2.0):
@@ -33,6 +34,8 @@ class Identities:
         self.next_id=1
         self.relinks=0
         self.anchors=None
+        self.team_votes={}
+        self.locked_teams={}
 
     def update(self,observations,timestamp):
         """One-to-one links. Ambiguous new IDs remain separate rather than forced."""
@@ -48,7 +51,12 @@ class Identities:
                 if pid in used or state.raw in active or state.color is None or not 0<gap<=self.max_gap:
                     continue
                 height=max(1,state.box[3]-state.box[1])
-                displacement=np.linalg.norm(center(box)-center(state.box))/height
+                predicted=center(state.box)+(state.velocity*min(gap,.35) if state.velocity is not None else 0)
+                displacement=np.linalg.norm(center(box)-predicted)/height
+                known=self.locked_teams.get(pid)
+                observed=self.team(color)
+                if known is not None and observed is not None and known!=observed:
+                    continue
                 difference=np.linalg.norm(color-state.color)
                 if displacement<=min(2.0,.6+gap) and difference<=24:
                     candidates.append((displacement+difference/24,pid))
@@ -75,10 +83,26 @@ class Identities:
                 color=.8*old.color+.2*color
             elif old and color is None:
                 color=old.color
-            self.states[pid]=State(raw,np.asarray(box),color,timestamp,1 if old is None else old.observations+1)
+            velocity=np.zeros(2)
+            if old and timestamp>old.time:
+                instant=(center(box)-center(old.box))/(timestamp-old.time)
+                velocity=.5*instant+.5*(old.velocity if old.velocity is not None else instant)
+            self.states[pid]=State(raw,np.asarray(box),color,timestamp,1 if old is None else old.observations+1,velocity)
             output.append(pid)
         self.fit_teams(output)
-        return [(pid,self.team(self.states[pid].color)) for pid in output]
+        results=[]
+        for pid in output:
+            if pid not in self.locked_teams:
+                observed=self.team(self.states[pid].color)
+                votes=self.team_votes.setdefault(pid,[0,0])
+                if observed is not None:
+                    votes[observed-1]+=1
+                winner=int(np.argmax(votes))
+                if votes[winner]>=4 and votes[winner]-votes[1-winner]>=3:
+                    self.locked_teams[pid]=winner+1
+            # No team switching within a provisional identity; uncertain stays unknown.
+            results.append((pid,self.locked_teams.get(pid)))
+        return results
 
     def fit_teams(self,active):
         if self.anchors is not None:

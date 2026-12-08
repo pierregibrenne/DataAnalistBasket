@@ -19,3 +19,6 @@ calibration.json
 
 ground_truth.json
 *.ckpt
+
+# Local footage and annotation exports
+court-region.json

@@ -23,11 +23,14 @@ def main():
     p.add_argument("--calibration")
     p.add_argument("--ball-threshold",type=float,default=.15)
     p.add_argument("--ball-tiles",action="store_true")
+    p.add_argument("--court-region",help="Manual normalized court polygon/keyframes JSON")
+    p.add_argument("--tile-interval",type=int,default=4)
+    p.add_argument("--ball-acquire",type=float,default=.30)
     a = p.parse_args()
     out = Path(a.output)
     if out.exists() and any(out.iterdir()):
         p.error("Choose a new or empty output directory to avoid mixing runs")
-    detection = analyze(a.video, out, a.detector, .35, a.device, a.stride, a.max_frames, a.weights,a.ball_threshold,a.ball_tiles)
+    detection = analyze(a.video, out, a.detector, .35, a.device, a.stride, a.max_frames, a.weights,a.ball_threshold,a.ball_tiles,a.court_region,a.tile_interval,a.ball_acquire)
     gc.collect()
     import torch
     if torch.cuda.is_available():
