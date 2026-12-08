@@ -41,13 +41,13 @@ class QwenRecognizer:
             self.model = PeftModel.from_pretrained(self.model, adapter)
         self.model.eval()
 
-    def predict(self, images, times, ids):
+    def predict(self, images, times, ids, max_new_tokens=512):
         import torch
         text = self.processor.apply_chat_template(make_messages(images, times, ids),
                                                   tokenize=False, add_generation_prompt=True)
         inputs = self.processor(text=[text], images=images, padding=True, return_tensors="pt").to(self.device)
         with torch.inference_mode():
-            output = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
+            output = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
         return self.processor.batch_decode(output[:, inputs.input_ids.shape[1]:],
                                            skip_special_tokens=True)[0]
 

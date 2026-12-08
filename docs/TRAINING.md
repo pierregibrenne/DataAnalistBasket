@@ -4,7 +4,9 @@ Ne pas entraîner avant d'avoir établi les performances de la version génériq
 
     python training/train_detector.py --dataset datasets/basket --output models/basket-nano --validate-only
 
-Une fois les annotations vérifiées et le matériel adapté :
+Une fois les annotations vérifiées et le matériel adapté (installer d'abord l'extra d'entraînement) :
+
+    python -m pip install 'rfdetr[train]>=1.8,<1.9'
 
     python training/train_detector.py --dataset datasets/basket --output models/basket-nano --epochs 10
 
